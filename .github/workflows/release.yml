@@ -1059,7 +1059,7 @@ jobs:
           python-version: '3.12'
 
       # One frozen binary per platform: the gw command (install, mint, start,
-      # stop, status, code, logs, name, peers, update, invite) with Causeway
+      # stop, status, code, url, update, invite) with Causeway
       # inside it.  Nothing on the user's machine needs a Python.  It finds
       # gw-vere, comet_miner and gw-base.pill beside its own real path.
       - name: Build gw
@@ -1398,7 +1398,7 @@ jobs:
           tarballs, so it is a check against a bad download and a stable thing
           to pin — not a defence against a compromised GitHub.
 
-          Usage: \`tar xzf groundwire-<platform>.tar.gz ./gw && ./gw install --from-file groundwire-<platform>.tar.gz --version ${TAG} && gw mint\`
+          Usage: \`tar xzf groundwire-<platform>.tar.gz ./gw && ./gw install --from-file groundwire-<platform>.tar.gz --version ${TAG} && gw mint && gw start\`
           - \`groundwire-linux-x86_64.tar.gz\`
           - \`groundwire-linux-aarch64.tar.gz\`
           - \`groundwire-macos-aarch64.tar.gz\`"
