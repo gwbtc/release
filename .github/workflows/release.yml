@@ -98,6 +98,12 @@ env:
   # without the repair is broken on reorgs. Check GROUNDWIRE_BRANCH has
   # the matching desk before bumping.
   #
+  # 98916e41 (2026-12-09, gwbtc/node develop): develop now carries
+  # rjg/mach2's 50c7f711, so %bitcoin-client speaks the named Mach API of
+  # URBIT_BRANCH's lull (bm/mach-sync); the old API does not compile
+  # against it.  On top of that: a mempool (off by default), and the UI
+  # moves out of %bitcoin-client into two new agents, %observatory and
+  # %utilities-fileserver.
   NODE_REF: 98916e41c4c8e37c2910dc6c62ea5a0cfc43124c
   # desks
   GROUNDWIRE_BRANCH: 61e81d54408a18a717ff2b857fc9fdad801cb35c
@@ -336,9 +342,14 @@ jobs:
           curl -fL -o ./gw-pill-builder.pill \
             https://groundwire.nyc3.cdn.digitaloceanspaces.com/CI/ur-408k-rc1-pill-builder.pill
 
+      # --loom 32 (4 GiB; the default is 31, 2 GiB): +brass:pill primes its
+      # cache by running the whole boot, every desk's agents included,
+      # inside this ship.  With node 98916e41's three agents that ran out of
+      # loom (%meme in /lib/pill.hoon).  Only the builder gets the bigger
+      # loom: the validation boots below keep the default a user's ship has.
       - name: Boot fake ~zod with kelvin 408 arvo
         run: |
-          urbit -d -F zod -B ./gw-pill-builder.pill -c zod
+          urbit -d -F zod --loom 32 -B ./gw-pill-builder.pill -c zod
 
       - name: Wait for ~zod to be idle
         run: ./automation/wait-idle.sh "$CONN_SOCK"
