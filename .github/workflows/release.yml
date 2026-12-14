@@ -103,10 +103,16 @@ env:
   # URBIT_BRANCH's lull (bm/mach-sync); the old API does not compile
   # against it.  On top of that: a mempool (off by default), and the UI
   # moves out of %bitcoin-client into two new agents, %observatory and
-  # %utilities-fileserver.
+  # %utilities-fileserver.  The mempool cases change $bitcoin-client-update,
+  # so GROUNDWIRE_BRANCH must carry the matching /sur/light-client.hoon
+  # (gwbtc/groundwire#201); without it %gw-btc spins in +brass:pill's boot
+  # simulation until the builder runs out of loom.
   NODE_REF: 98916e41c4c8e37c2910dc6c62ea5a0cfc43124c
   # desks
-  GROUNDWIRE_BRANCH: 61e81d54408a18a717ff2b857fc9fdad801cb35c
+  # 2c6edfb (gwbtc/groundwire#201, bm/node-mempool): gw/release 4a626e7 plus
+  # gw-btc's light-client types synced with NODE_REF 98916e41.  Re-pin to
+  # gw/release once #201 merges.
+  GROUNDWIRE_BRANCH: 2c6edfbfa90c32bb2bf14d1577924e0b9c3cbe2d
   URBIT_MCP_BRANCH: fc373d862026b9aaa52ae10fd4e6e71f8b6379a8
   VITRIOL_BRANCH: 9862ec2d2b192629452c791adb3d870000125100
   TRILL_BRANCH: 0886978c3d300ee4b4adeaf617685d74da7134e8
@@ -342,14 +348,9 @@ jobs:
           curl -fL -o ./gw-pill-builder.pill \
             https://groundwire.nyc3.cdn.digitaloceanspaces.com/CI/ur-408k-rc1-pill-builder.pill
 
-      # --loom 32 (4 GiB; the default is 31, 2 GiB): +brass:pill primes its
-      # cache by running the whole boot, every desk's agents included,
-      # inside this ship.  With node 98916e41's three agents that ran out of
-      # loom (%meme in /lib/pill.hoon).  Only the builder gets the bigger
-      # loom: the validation boots below keep the default a user's ship has.
       - name: Boot fake ~zod with kelvin 408 arvo
         run: |
-          urbit -d -F zod --loom 32 -B ./gw-pill-builder.pill -c zod
+          urbit -d -F zod -B ./gw-pill-builder.pill -c zod
 
       - name: Wait for ~zod to be idle
         run: ./automation/wait-idle.sh "$CONN_SOCK"
