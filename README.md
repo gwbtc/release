@@ -2,8 +2,8 @@
 
 What goes into a Groundwire release, and the CI that builds it.
 
-Every input (the kernel, the runtime, each desk, the sidecar, the miner, the
-onboarding script) is pinned **by commit** in the `env` block of
+Every input (the kernel, the runtime, each desk, the miner, the onboarding
+script) is pinned **by commit** in the `env` block of
 [`.github/workflows/release.yml`](.github/workflows/release.yml). One commit
 to this repo is one complete, reproducible description of a release.
 
