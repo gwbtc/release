@@ -3,8 +3,8 @@
 What goes into a Groundwire release, and the CI that builds it.
 
 Every input (the kernel, the runtime, each desk, the miner, the onboarding
-script) is pinned **by commit** in the `env` block of
-[`.github/workflows/release.yml`](.github/workflows/release.yml). One commit
+script) is pinned **by commit** in [`pins`](pins), which
+[`.github/workflows/release.yml`](.github/workflows/release.yml) loads. One commit
 to this repo is one complete, reproducible description of a release.
 
 ## Cutting a release
@@ -31,6 +31,13 @@ to this repo is one complete, reproducible description of a release.
    `--version <tag>` pins one. (`--latest` also keeps GitHub's own
    `releases/latest` on the same tag, for the boot.sh of releases from
    before gw, which reads it.) Nobody has to promote for a merge to happen.
+
+Every night at 00:00 EST, [`nightly.yml`](.github/workflows/nightly.yml)
+runs `./bump --all` and puts the result in one pull request from `auto/bump`,
+with the commits behind each moved pin in its description, then starts a test
+build of it. Read the build at 06:00 and merge, or remove whatever broke it.
+A night with no new tips, or with the same tips as the open pull request,
+does nothing.
 
 A test build from main's pins without publishing:
 `gh workflow run release.yml -f publish=false`; the run's artifacts hold the

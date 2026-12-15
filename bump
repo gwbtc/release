@@ -2,10 +2,14 @@
 # bump: move one pinned input of the release to a commit.
 #   ./bump                 show every pin, and whether it is the tip of its usual branch
 #   ./bump KEY [REF]       resolve REF (default: the usual branch) on KEY's repo and
-#                          write the commit into .github/workflows/release.yml
+#                          write the commit into ./pins
+#   ./bump --all           move every pin to the tip of its usual branch; prints one
+#                          line per pin that moved, nothing if none did
+#   ./bump --notes [BASE]  markdown list of the pins that differ from BASE's
+#                          (default origin/main), with the commits between (needs gh)
 # Commit the result and open a PR: merging it is the release.
 set -euo pipefail
-WF=.github/workflows/release.yml
+PINS=pins
 table() { cat <<'T'
 URBIT_BRANCH        gwbtc/urbit           gw/release
 VERE_BRANCH         gwbtc/vere            gw/release
@@ -27,7 +31,7 @@ WEBTERM_REF         urbit/webterm         master
 CHORUS_REF          gwbtc/chorus          main
 T
 }
-current() { sed -nE "s/^  $1: ([0-9a-f]{40}).*/\1/p" "$WF" | head -1; }
+current() { sed -nE "s/^$1=([0-9a-f]{40})$/\1/p" "$PINS"; }
 resolve() { git ls-remote "https://github.com/$1" "refs/heads/$2" "refs/tags/$2" 2>/dev/null | head -1 | cut -c1-40; }
 if [ $# -eq 0 ]; then
   printf '%-20s %-22s %-20s %-10s %-10s %s\n' KEY REPO BRANCH PINNED TIP STATE
@@ -38,11 +42,39 @@ if [ $# -eq 0 ]; then
   done
   exit 0
 fi
+set_pin() { sed -i.bak -E "s/^($1=)[0-9a-f]{40}$/\1$2/" "$PINS" && rm -f "$PINS.bak"; }
+if [ "$1" = --all ]; then
+  table | while read -r k r b; do
+    cur=$(current "$k"); [ -n "$cur" ] || continue
+    # a network failure aborts the run; a branch that is gone skips its pin
+    out=$(git ls-remote "https://github.com/$r" "refs/heads/$b" "refs/tags/$b") || { echo "cannot reach $r" >&2; exit 1; }
+    tip=$(printf '%s\n' "$out" | head -1 | cut -c1-40)
+    [ -n "$tip" ] || { echo "skip $k: no $b on $r" >&2; continue; }
+    [ "$tip" = "$cur" ] && continue
+    set_pin "$k" "$tip"
+    echo "$k $cur $tip $r $b"
+  done
+  exit 0
+fi
+if [ "$1" = --notes ]; then
+  base=${2:-origin/main}; old_pins=$(git show "$base:$PINS")
+  table | while read -r k r b; do
+    old=$(printf '%s\n' "$old_pins" | sed -nE "s/^$k=([0-9a-f]{40})$/\1/p")
+    new=$(current "$k")
+    [ -n "$old" ] && [ -n "$new" ] && [ "$old" != "$new" ] || continue
+    echo "- **$k** $r \`$b\`: [\`${old:0:7}...${new:0:7}\`](https://github.com/$r/compare/$old...$new)"
+    gh api "repos/$r/compare/$old...$new" --jq \
+      '(if .total_commits > 20 then "  - \(.total_commits) commits; the last 20:" else empty end),
+       (if .behind_by > 0 then "  - not a fast-forward: \(.behind_by) commits dropped" else empty end),
+       (.commits[-20:][] | "  - \(.sha[0:7]) \(.commit.message | split("\n")[0])")' 2>/dev/null || true
+  done
+  exit 0
+fi
 key=$1; ref=${2:-}
 row=$(table | awk -v k="$key" '$1==k'); [ -n "$row" ] || { echo "unknown pin $key; run ./bump for the list" >&2; exit 1; }
 repo=$(echo "$row" | awk '{print $2}'); [ -n "$ref" ] || ref=$(echo "$row" | awk '{print $3}')
 if printf "%s" "$ref" | grep -qE "^[0-9a-f]{40}$"; then sha=$ref; else sha=$(resolve "$repo" "$ref"); fi
 [ -n "$sha" ] || { echo "cannot resolve $ref on $repo" >&2; exit 1; }
 old=$(current "$key")
-sed -i.bak -E "s/^(  $key: )[0-9a-f]{40}/\1$sha/" "$WF" && rm -f "$WF.bak"
+set_pin "$key" "$sha"
 echo "$key: $old -> $sha ($repo $ref)"
