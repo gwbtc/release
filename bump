@@ -12,7 +12,6 @@ VERE_BRANCH         gwbtc/vere            gw/release
 GROUNDWIRE_BRANCH   gwbtc/groundwire      gw/release
 URCRYPT_BRANCH      gwbtc/urcrypt         gw/cmp-pub
 COMET_MINER_BRANCH  gwbtc/comet-miner     tinnus-feed
-TCP_SIDECAR_REF     gwbtc/tcp-sidecar     main
 URBIT_DNS_REF       gwbtc/urbit-dns       main
 NODE_REF            gwbtc/node            develop
 URBIT_MCP_BRANCH    gwbtc/urbit-mcp       main
