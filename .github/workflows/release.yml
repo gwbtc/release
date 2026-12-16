@@ -308,6 +308,15 @@ jobs:
           cp -rL gwbtc-urbit/pkg/arvo/* ./zod/gw-base/
           ./automation/desk-commit.sh gw-base ./zod "$CONN_SOCK"
 
+      # %gw-btc and every zig-built desk below (%dns, %mcp, %chorus, ...)
+      # use this zig. A bare curl from ziglang.org took 11.5 min in run
+      # 45413399832; setup-zig's cache hit took 6 s.
+      - name: Set up Zig 0.15.2
+        uses: mlugg/setup-zig@v2
+        with:
+          version: 0.15.2
+          cache-key: pill-desks
+
       # TRANSITIONAL, DELETE WITH THE MAKEFILE SHIM.
       #
       # This workflow runs against TWO different groundwire refs: the dispatch
@@ -360,26 +369,15 @@ jobs:
       # its %tcp-sidecar desk are gone (2026-11-03). Baking it into the pill is
       # what lets a freshly booted ship sync with no post-boot desk installs.
 
-      # %node and every zig-built desk below (%dns, %mcp, %chorus, ...) use
-      # this zig. A bare curl from ziglang.org took 11.5 min in run
-      # 45413399832; setup-zig's cache hit took 6 s.
-      - name: Set up Zig 0.15.2
-        uses: mlugg/setup-zig@v2
-        with:
-          version: 0.15.2
-          cache-key: pill-desks
-
       - name: Populate %node desk
         run: |
-          # gwbtc/node's build.zig adds the bitcoin types it shares with
-          # %gw-btc, pinned from gwbtc/groundwire, and lays the desk out
-          # under zig-out/. /desk alone does not build.
-          (cd gwbtc-node && zig build)
-          test -f gwbtc-node/zig-out/sur/light-client.hoon
+          # gwbtc/node's /desk is the whole desk, its Bitcoin types and
+          # vendored files included; there is no build step.
+          test -f gwbtc-node/desk/sur/bitcoin/client.hoon
           ./automation/desk-create.sh node "$CONN_SOCK"
           ./automation/desk-mount.sh node ./zod "$CONN_SOCK"
           ./automation/desk-populate.sh node ./zod
-          cp -rL gwbtc-node/zig-out/* ./zod/node/
+          cp -rL gwbtc-node/desk/* ./zod/node/
 
           # The four in-CI patches this step used to apply (sys.kelvin 408,
           # [%block-filter ~], connect-peer mark cases, best-block mark
