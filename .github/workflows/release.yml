@@ -208,13 +208,6 @@ jobs:
           ref: ${{ env.TRUNK_BRANCH }}
           path: gwbtc-trunk
 
-      - name: Checkout tloncorp/tlon-apps
-        uses: actions/checkout@v4
-        with:
-          repository: tloncorp/tlon-apps
-          ref: ${{ env.GROUPS_REF }}
-          path: tlon-apps
-
       - name: Checkout urbit/webterm
         uses: actions/checkout@v4
         with:
@@ -621,25 +614,6 @@ jobs:
           echo "$DESK_DISTER" > ./zod/landscape/desk.ship
           ./automation/desk-commit.sh landscape ./zod "$CONN_SOCK"
 
-      - name: Populate %groups desk
-        run: |
-          # tlon-apps assembles %groups from peru-vendored deps plus desk/,
-          # with its own scripts/assemble-desk.sh.  Assemble into a staging
-          # directory, since that script rsyncs with --delete.
-          pipx install peru
-          export PATH="$HOME/.local/bin:$PATH"
-          STAGE="${RUNNER_TEMP}/groups-desk"
-          ./tlon-apps/scripts/assemble-desk.sh "$STAGE"
-          ./automation/desk-create.sh groups "$CONN_SOCK"
-          ./automation/desk-mount.sh groups ./zod "$CONN_SOCK"
-          ./automation/desk-populate.sh groups ./zod
-          cp -rL "$STAGE"/* ./zod/groups/
-          # desk.ship needs a %ship mark, or clay drops the commit silently.
-          mkdir -p "./zod/groups/mar"
-          cp "gwbtc-urbit/pkg/base-dev/mar/ship.hoon" "./zod/groups/mar/ship.hoon"
-          echo "$DESK_DISTER" > ./zod/groups/desk.ship
-          ./automation/desk-commit.sh groups ./zod "$CONN_SOCK"
-
       - name: Populate %webterm desk
         run: |
           # %webterm is a docket glob for %base's %herm agent; its desk.bill
@@ -730,7 +704,6 @@ jobs:
                     [%grubbery /(scot %p our)/grubbery/(scot %da now)]
                     [%jars /(scot %p our)/jars/(scot %da now)]
                     [%trunk /(scot %p our)/trunk/(scot %da now)]
-                    [%groups /(scot %p our)/groups/(scot %da now)]
                     [%webterm /(scot %p our)/webterm/(scot %da now)]
                     [%landscape /(scot %p our)/landscape/(scot %da now)]
                     [%drive /(scot %p our)/drive/(scot %da now)]
@@ -755,7 +728,7 @@ jobs:
           # than interpolated so the heredoc stays quoted -- Hoon and shell
           # fight over too many characters otherwise.
           BUILD_PILL_FYRD="${BUILD_PILL_FYRD//GWDESK/$GW_DESK}"
-          echo "pill will bake desks: $GW_DESK node mcp vitriol trill grubbery jars trunk groups webterm landscape drive dns chorus"
+          echo "pill will bake desks: $GW_DESK node mcp vitriol trill grubbery jars trunk webterm landscape drive dns chorus"
 
           RESULT=$(send_fyrd "$BUILD_PILL_FYRD")
           echo "$RESULT"
