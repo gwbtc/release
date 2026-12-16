@@ -26,7 +26,6 @@ DRIVE_BRANCH        gwbtc/drive           main
 GRUBBERY_BRANCH     gwbtc/grubbery        develop
 JARS_BRANCH         mopfel-winrux/jars    master
 TRUNK_BRANCH        gwbtc/trunk           main
-GROUPS_REF          tloncorp/tlon-apps    master
 WEBTERM_REF         urbit/webterm         master
 CHORUS_REF          gwbtc/chorus          main
 T
