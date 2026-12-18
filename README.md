@@ -33,11 +33,14 @@ to this repo is one complete, reproducible description of a release.
    before gw, which reads it.) Nobody has to promote for a merge to happen.
 
 Every night at 00:00 EST, [`nightly.yml`](.github/workflows/nightly.yml)
-runs `./bump --all` and puts the result in one pull request from `auto/bump`,
-with the commits behind each moved pin in its description, then starts a test
-build of it. Read the build at 06:00 and merge, or remove whatever broke it.
-A night with no new tips, or with the same tips as the open pull request,
-does nothing.
+runs `./bump --all` on top of `main`, force-pushes the commit to
+`auto/nightly` and dispatches the release build there. A build that passes
+publishes a prerelease; one that fails publishes nothing. The nightly commit
+never reaches `main`, so each night starts again from `main`'s pins. A night
+with no new tips, or with the same tips as the last nightly, does nothing.
+
+Every prerelease's notes list each pin that moved since the previous release,
+with the commits between, as `./bump --notes <previous tag>` prints them.
 
 A test build from main's pins without publishing:
 `gh workflow run release.yml -f publish=false`; the run's artifacts hold the
