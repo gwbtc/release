@@ -1,8 +1,10 @@
-name: Nightly bump
-# moves every pin to the tip of its usual branch (./bump --all), puts the
-# result in one pull request from auto/bump and starts a test build of it.
-# merging that pull request is the release. a night whose tips match main,
-# or match what auto/bump already holds, ends here without a commit.
+name: Nightly prerelease
+# moves every pin to the tip of its usual branch (./bump --all), commits the
+# result to auto/nightly and dispatches release.yml there, which builds,
+# validates and publishes a prerelease. a build that fails publishes nothing.
+# main needs a reviewed pull request, so the nightly commit never lands on it;
+# each night starts again from main. a night whose tips match main, or match
+# what auto/nightly already holds, ends here without a commit.
 on:
   schedule:
     # 05:00 UTC is 00:00 EST (01:00 EDT)
@@ -11,7 +13,6 @@ on:
 
 permissions:
   contents: write
-  pull-requests: write
   actions: write
 
 concurrency:
@@ -22,56 +23,32 @@ jobs:
     runs-on: ubuntu-24.04
     env:
       GH_TOKEN: ${{ github.token }}
-      BRANCH: auto/bump
+      BRANCH: auto/nightly
     steps:
       - uses: actions/checkout@v4
         with:
           ref: main
           fetch-depth: 0
 
-      - name: Move every pin
-        id: bump
+      - name: Move every pin and start the release
         run: |
           ./bump --all > "$RUNNER_TEMP/moved" 2> "$RUNNER_TEMP/skipped"
           cat "$RUNNER_TEMP/moved" "$RUNNER_TEMP/skipped"
-          open=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[].number')
-          if [ ! -s "$RUNNER_TEMP/moved" ]; then
-            # main already holds every tip, so an open bump PR has nothing left to do
-            [ -z "$open" ] || gh pr close "$open" --delete-branch --comment "main has every tip."
-            exit 0
-          fi
+          # main already holds every tip, and its own push published them
+          [ -s "$RUNNER_TEMP/moved" ] || exit 0
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git commit -q -m "pins: nightly bump $(date -u +%F)" -m "$(cut -d' ' -f1,3 "$RUNNER_TEMP/moved")" pins
-          # the saved state is auto/bump's tree: the same tree means the same
-          # tips on the same main, and that build has already run
+          # the skipped lines ride in the commit, where the release notes find them
+          git commit -q -m "pins: nightly bump $(date -u +%F)" \
+            -m "$(cut -d' ' -f1,3 "$RUNNER_TEMP/moved")" \
+            -m "$(cat "$RUNNER_TEMP/skipped")" pins
+          # the same tree means the same tips on the same main, and that build
+          # has already run, whether or not it published
           if git fetch -q origin "$BRANCH" 2>/dev/null &&
              [ "$(git rev-parse HEAD^{tree})" = "$(git rev-parse FETCH_HEAD^{tree})" ]; then
-            echo "auto/bump already holds these tips"; exit 0
+            echo "$BRANCH already holds these tips"; exit 0
           fi
-          echo "open=$open" >> "$GITHUB_OUTPUT"
-          echo "changed=true" >> "$GITHUB_OUTPUT"
-
-      - name: Open or update the pull request
-        if: steps.bump.outputs.changed
-        run: |
           git push -q -f origin "HEAD:refs/heads/$BRANCH"
-          {
-            echo "Nightly bump: every pin at the tip of its usual branch, as of $(date -u '+%F %H:%M') UTC."
-            echo
-            echo "The test build runs as a dispatch on \`$BRANCH\`, not as a check on this PR:"
-            echo "https://github.com/$GITHUB_REPOSITORY/actions/workflows/release.yml?query=branch%3A${BRANCH/\//%2F}"
-            echo
-            ./bump --notes origin/main
-            if [ -s "$RUNNER_TEMP/skipped" ]; then
-              echo; echo "Not moved:"; sed 's/^/- /' "$RUNNER_TEMP/skipped"
-            fi
-          } | head -c 60000 > "$RUNNER_TEMP/body"
-          if [ -n "${{ steps.bump.outputs.open }}" ]; then
-            gh pr edit "${{ steps.bump.outputs.open }}" --body-file "$RUNNER_TEMP/body"
-          else
-            gh pr create --base main --head "$BRANCH" --title "pins: nightly bump" --body-file "$RUNNER_TEMP/body"
-          fi
-          # a push or PR made with the workflow's own token starts no other
+          # a push made with the workflow's own token starts no other
           # workflow; a dispatch is the exception
-          gh workflow run release.yml --ref "$BRANCH" -f publish=false
+          gh workflow run release.yml --ref "$BRANCH" -f publish=true

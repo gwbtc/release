@@ -3,7 +3,8 @@ name: Release
 # /pins, which each job loads into its env. A release is a change to one or
 # more of those pins, merged to main: this workflow builds, validates (boots
 # the pill) and publishes a prerelease in THIS repo. `./bump <KEY> [<ref>]`
-# moves a pin; nightly.yml moves them all to their tips in a pull request.
+# moves a pin; nightly.yml moves them all to their tips every night and
+# dispatches this workflow on auto/nightly, which publishes a prerelease.
 #
 # Pull requests build the PR's pins and publish nothing. A dispatch with
 # publish=false is a test build from that ref's pins (or from the refs you give).
@@ -1271,10 +1272,19 @@ jobs:
           # build here rather than every install.
           sha256sum -c SHA256SUMS
 
+      # the whole repo with its tags, for ./bump --notes against the last
+      # release's pins
+      - name: Checkout this repo (for the release notes)
+        if: ${{ github.event_name != 'pull_request' && !(github.event_name == 'workflow_dispatch' && inputs.publish == false) }}
+        uses: actions/checkout@v4
+        with:
+          path: .release-repo
+          fetch-depth: 0
+
       - name: Publish release
         # A dispatch with publish=false is a test build: it stops here, with
         # everything the release would have carried left as run artifacts
-        # and nothing published.  Push and schedule runs publish as before.
+        # and nothing published.  Push and nightly runs publish.
         if: ${{ github.event_name != 'pull_request' && !(github.event_name == 'workflow_dispatch' && inputs.publish == false) }}
         run: |
           PREFIX="${TAG_PREFIX:-groundwire-alpha}"
@@ -1306,18 +1316,32 @@ jobs:
           # (--latest keeps GitHub's own /releases/latest and its "Latest"
           # badge pointing at the same tag, for anything that still reads
           # them, e.g. the boot.sh of the releases from before gw.)
-          gh release create "$TAG" \
-            groundwire-linux-x86_64.tar.gz \
-            groundwire-linux-aarch64.tar.gz \
-            groundwire-macos-aarch64.tar.gz \
-            SHA256SUMS \
-            --repo gwbtc/release \
-            --prerelease \
-            --latest=false \
-            --title "$TITLE" \
-            --notes "Built from the pins at gwbtc/release@${GITHUB_SHA} (\`${GITHUB_REF_NAME}\`)
-
-          This is a **pre-release** until someone clears that box. What the
+          # the notes open with what moved since the last release, the same
+          # list ./bump --notes gives; a nightly commit carries the pins it
+          # could not move as "skip" lines in its message
+          PREV=$(gh release list --repo gwbtc/release --exclude-drafts --limit 1 --json tagName --jq '.[0].tagName // ""')
+          {
+            echo "Built from the pins at gwbtc/release@${GITHUB_SHA} (\`${GITHUB_REF_NAME}\`)."
+            if [ -n "$URBIT_REF$GROUNDWIRE_REF$VERE_REF" ]; then
+              echo
+              echo "Overridden by the dispatch: urbit \`${URBIT_REF:-pin}\`, groundwire \`${GROUNDWIRE_REF:-pin}\`, vere \`${VERE_REF:-pin}\`. The list below is of the pins."
+            fi
+            if [ -n "$PREV" ]; then
+              echo
+              echo "## Changes since $PREV"
+              echo
+              if moved=$(cd .release-repo && ./bump --notes "$PREV"); then
+                echo "${moved:-No pin moved.}"
+              else
+                echo "$PREV predates /pins, so there is no list."
+              fi
+              skipped=$(git -C .release-repo log -1 --format=%b | grep '^skip ' || true)
+              if [ -n "$skipped" ]; then
+                echo; echo "Not moved:"; printf '%s\n' "$skipped" | sed 's/^/- /'
+              fi
+            fi
+            echo
+            echo "This is a **pre-release** until someone clears that box. What the
           installer (\`curl -fsSL https://groundwire.io/install.sh | bash\`),
           \`gw install\` and \`gw update\` hand out is the highest-versioned
           \`groundwire-alpha-*\` release that has been promoted out of
@@ -1349,9 +1373,24 @@ jobs:
           - \`groundwire-linux-x86_64.tar.gz\`
           - \`groundwire-linux-aarch64.tar.gz\`
           - \`groundwire-macos-aarch64.tar.gz\`"
+          } | head -c 120000 > notes.md
+
+          gh release create "$TAG" \
+            groundwire-linux-x86_64.tar.gz \
+            groundwire-linux-aarch64.tar.gz \
+            groundwire-macos-aarch64.tar.gz \
+            SHA256SUMS \
+            --repo gwbtc/release \
+            --prerelease \
+            --latest=false \
+            --title "$TITLE" \
+            --notes-file notes.md
         env:
           GH_TOKEN: ${{ github.token }}
           # Through env:, not interpolated into the script body -- a dispatch
           # input pasted straight into `run:` is a shell-injection seam even
           # when only collaborators can pull the trigger.
           TAG_PREFIX: ${{ inputs.tag_prefix }}
+          URBIT_REF: ${{ inputs.urbit_ref }}
+          GROUNDWIRE_REF: ${{ inputs.groundwire_ref }}
+          VERE_REF: ${{ inputs.vere_ref }}

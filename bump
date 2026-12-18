@@ -7,7 +7,7 @@
 #                          line per pin that moved, nothing if none did
 #   ./bump --notes [BASE]  markdown list of the pins that differ from BASE's
 #                          (default origin/main), with the commits between (needs gh)
-# Commit the result and open a PR: merging it is the release.
+# Commit the result and open a PR: merging it publishes a prerelease.
 set -euo pipefail
 PINS=pins
 table() { cat <<'T'
@@ -61,11 +61,13 @@ if [ "$1" = --notes ]; then
     old=$(printf '%s\n' "$old_pins" | sed -nE "s/^$k=([0-9a-f]{40})$/\1/p")
     new=$(current "$k")
     [ -n "$old" ] && [ -n "$new" ] && [ "$old" != "$new" ] || continue
+    # a bare #N in a commit subject would link to this repo's own PR N, so
+    # each one is qualified as $r#N
     echo "- **$k** $r \`$b\`: [\`${old:0:7}...${new:0:7}\`](https://github.com/$r/compare/$old...$new)"
     gh api "repos/$r/compare/$old...$new" --jq \
       '(if .total_commits > 20 then "  - \(.total_commits) commits; the last 20:" else empty end),
        (if .behind_by > 0 then "  - not a fast-forward: \(.behind_by) commits dropped" else empty end),
-       (.commits[-20:][] | "  - \(.sha[0:7]) \(.commit.message | split("\n")[0])")' 2>/dev/null || true
+       (.commits[-20:][] | "  - [`\(.sha[0:7])`](https://github.com/'"$r"'/commit/\(.sha)) \(.commit.message | split("\n")[0] | gsub("(?<n>#[0-9]+)"; "'"$r"'\(.n)"))")' 2>/dev/null || true
   done
   exit 0
 fi
