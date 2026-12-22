@@ -1000,11 +1000,11 @@ jobs:
           pip install pyinstaller .
           printf 'import sys\nfrom gw.cli import main\nsys.exit(main())\n' > gw_entry.py
           pyinstaller --onefile --name gw --clean --log-level WARN \
-            --hidden-import causeway --hidden-import causeway_tui \
+            --hidden-import causeway \
             --hidden-import _cffi_backend --collect-all cffi \
             --hidden-import nacl.bindings --hidden-import nacl._sodium \
             --hidden-import embit.util.secp256k1 \
-            --collect-all textual --collect-all rich --collect-all cbor2 --collect-all qrcode \
+            --collect-all cbor2 \
             --add-data "vendor:vendor" \
             gw_entry.py
           chmod +x dist/gw
